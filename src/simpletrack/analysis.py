@@ -112,62 +112,6 @@ def plot_lifetime_phase_space(
     return fig, axis
 
 
-def _make_phase_space_plot(
-    data_dict: dict,
-    label: str,
-    axis: plt.Axes,
-    color: str,
-):
-    x_data = data_dict["x"]
-    y_data = data_dict["y"]
-    x_err_data = data_dict.get("xerr")
-    y_err_data = data_dict.get("yerr")
-    line, bars, caps = axis.errorbar(
-        x_data,
-        y_data,
-        xerr=x_err_data,
-        yerr=y_err_data,
-        # ecolor=marker_colors[-1],
-        marker="o",
-        # mfc=marker_colors[-1],
-        mec="k",
-        mew=1.0,
-        label=label.capitalize(),
-        ls="-",
-        color=color,
-        # c=marker_colors[-1]
-    )
-
-    # Changes the marker of every fifth point to a square for better visibility
-    fifth_indices = np.arange(4, len(x_data), 5)
-    axis.plot(
-        np.asarray(x_data)[fifth_indices],
-        np.asarray(y_data)[fifth_indices],
-        linestyle="None",
-        marker="s",
-        color=color,
-        # markerfacecolor=marker_colors[-1],
-        markeredgecolor="k",
-        markeredgewidth=1.0,
-        label="_nolegend_",
-        zorder=10,
-        ms=7,
-    )
-
-    # Add arrows between points to indicate direction of increasing lifetime
-    for i in range(len(x_data) - 1):
-        axis.annotate(
-            "",
-            xy=(x_data[i + 1], y_data[i + 1]),
-            xytext=(x_data[i], y_data[i]),
-            arrowprops=dict(arrowstyle="->", color=color, lw=1.0, alpha=0.7),
-            zorder=5,
-        )
-
-    [bar.set_alpha(0.1) for bar in bars]
-    [cap.set_alpha(0.2) for cap in caps]
-
-
 def plot_feature_distributions(
     timeline: list[Timeline],
     feature_property: str,
@@ -319,6 +263,62 @@ def plot_feature_distributions(
     plt.tight_layout()
 
     return fig, ax, all_feature_assignment_counts
+
+
+def _make_phase_space_plot(
+    data_dict: dict,
+    label: str,
+    axis: plt.Axes,
+    color: str,
+):
+    x_data = data_dict["x"]
+    y_data = data_dict["y"]
+    x_err_data = data_dict.get("xerr")
+    y_err_data = data_dict.get("yerr")
+    line, bars, caps = axis.errorbar(
+        x_data,
+        y_data,
+        xerr=x_err_data,
+        yerr=y_err_data,
+        # ecolor=marker_colors[-1],
+        marker="o",
+        # mfc=marker_colors[-1],
+        mec="k",
+        mew=1.0,
+        label=label.capitalize(),
+        ls="-",
+        color=color,
+        # c=marker_colors[-1]
+    )
+
+    # Changes the marker of every fifth point to a square for better visibility
+    fifth_indices = np.arange(4, len(x_data), 5)
+    axis.plot(
+        np.asarray(x_data)[fifth_indices],
+        np.asarray(y_data)[fifth_indices],
+        linestyle="None",
+        marker="s",
+        color=color,
+        # markerfacecolor=marker_colors[-1],
+        markeredgecolor="k",
+        markeredgewidth=1.0,
+        label="_nolegend_",
+        zorder=10,
+        ms=7,
+    )
+
+    # Add arrows between points to indicate direction of increasing lifetime
+    for i in range(len(x_data) - 1):
+        axis.annotate(
+            "",
+            xy=(x_data[i + 1], y_data[i + 1]),
+            xytext=(x_data[i], y_data[i]),
+            arrowprops=dict(arrowstyle="->", color=color, lw=1.0, alpha=0.7),
+            zorder=5,
+        )
+
+    [bar.set_alpha(0.1) for bar in bars]
+    [cap.set_alpha(0.2) for cap in caps]
 
 
 def _get_feature_aggregate_lifetime_phase_space_data(
