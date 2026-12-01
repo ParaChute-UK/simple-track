@@ -31,8 +31,8 @@ class BaseFilter:
     ) -> float:
         """
         Identify the threshold value for a given centile from a list of values.
-        If lifetime_window is specified, only the first `lifetime_window` values will be
-        considered for each feature.
+        If lifetime_window is specified, only values up to and including lifetime
+        index `lifetime_window` will be considered for each feature.
 
         Parameters:
             feature_info_dict:
@@ -42,8 +42,8 @@ class BaseFilter:
                 The centile to calculate (0-100).
             lifetime_window:
                 Optional parameter to limit the number of values considered
-                for each feature. If specified, only the first `lifetime_window` values
-                will be considered.
+                for each feature. If specified, only values up to and including
+                lifetime index `lifetime_window` will be considered.
 
         Returns:
         - The threshold value corresponding to the specified centile.
@@ -51,7 +51,7 @@ class BaseFilter:
         all_vals = []
         for vals in feature_info_dict.values():
             if lifetime_window is not None:
-                vals = vals[:lifetime_window]
+                vals = vals[: lifetime_window + 1]
             all_vals.extend(vals)
         return np.percentile(all_vals, centile)
 
@@ -437,7 +437,7 @@ class PropertyFilter(BaseFilter):
         filtered_ids = []
         for feature_id, properties in feature_properties.items():
             if self.lifetime_window is not None:
-                properties = properties[: self.lifetime_window]
+                properties = properties[: self.lifetime_window + 1]
 
             if np.any(np.array(properties) >= property_threshold):
                 filtered_ids.append(feature_id)
