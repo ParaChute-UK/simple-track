@@ -211,9 +211,6 @@ def _get_feature_aggregate_lifetime_phase_space_data(
     if isinstance(feature_aggregate, str):
         feature_aggregate = [feature_aggregate]
 
-    if lifetime_window is None:
-        lifetime_window = -1  # Use all lifetimes if no window is specified
-
     aggregate_data = {}
     for aggregate in feature_aggregate:
         # Construct percentile aggregate function
@@ -245,26 +242,25 @@ def _get_feature_aggregate_lifetime_phase_space_data(
         y_values = [sublist[:lifetime_window] for sublist in y_values.values()]
 
         # Pad list to ensure all sublists are the same length for aggregation
-        if lifetime_window > 0:
-            max_length = max(len(sublist) for sublist in x_values)
-            x_values = [
-                np.pad(
-                    np.array(sublist, dtype=float),
-                    pad_width=(0, max_length - len(sublist)),
-                    mode="constant",
-                    constant_values=np.nan,
-                )
-                for sublist in x_values
-            ]
-            y_values = [
-                np.pad(
-                    np.array(sublist, dtype=float),
-                    pad_width=(0, max_length - len(sublist)),
-                    mode="constant",
-                    constant_values=np.nan,
-                )
-                for sublist in y_values
-            ]
+        max_length = max(len(sublist) for sublist in x_values)
+        x_values = [
+            np.pad(
+                np.array(sublist, dtype=float),
+                pad_width=(0, max_length - len(sublist)),
+                mode="constant",
+                constant_values=np.nan,
+            )
+            for sublist in x_values
+        ]
+        y_values = [
+            np.pad(
+                np.array(sublist, dtype=float),
+                pad_width=(0, max_length - len(sublist)),
+                mode="constant",
+                constant_values=np.nan,
+            )
+            for sublist in y_values
+        ]
 
         # Apply the aggregate function to the x and y values
         aggregated_x = aggregate_func(x_values, axis=0)
