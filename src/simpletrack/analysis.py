@@ -1,7 +1,18 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from simpletrack.frame import Timeline
+from simpletrack.frame import Frame, Timeline
+
+DEFAULT_COLOURS = [
+    "#FF1F5B",
+    "#00CD6C",
+    "#009ADE",
+    "#AF58BA",
+    "#FFC61E",
+    "#F28522",
+    "#A0B1BA",
+    "#A6761D",
+]
 
 
 def plot_lifetime_phase_space(
@@ -80,16 +91,7 @@ def plot_lifetime_phase_space(
         lifetime_phase_space_data.update(aggregate_data)
 
     if colors is None:
-        colors = [
-            "#FF1F5B",
-            "#00CD6C",
-            "#009ADE",
-            "#AF58BA",
-            "#FFC61E",
-            "#F28522",
-            "#A0B1BA",
-            "#A6761D",
-        ]
+        colors = DEFAULT_COLOURS
 
     # Plot the lifetime phase space data
     for (label, data), color in zip(
@@ -164,6 +166,159 @@ def _make_phase_space_plot(
 
     [bar.set_alpha(0.1) for bar in bars]
     [cap.set_alpha(0.2) for cap in caps]
+
+
+def plot_feature_distributions(
+    timeline: list[Timeline],
+    feature_property: str,
+    bins: np.ndarray,
+    normalize: bool = True,
+    skip_first_frame: bool = True,
+    ax: plt.Axes = None,
+    labels: list[str] = None,
+) -> tuple:
+    """
+    Plots the feature distributions for a given timeline or timelines,
+    binned by a specified feature property.
+
+    Parameters:
+        timeline (Timeline):
+            The timeline containing the features.
+        property (str):
+            The property of the features to be binned.
+        bins (np.ndarray):
+            The bin edges for the histogram.
+        normalize (bool):
+            Whether to normalize the counts by total counts per bin.
+            Defaults to True.
+        skip_first_frame (bool):
+            Whether to skip the first frame in the timeline.
+            Defaults to True.
+        ax (matplotlib.axes.Axes):
+            An optional matplotlib Axes object to plot on.
+            If None, a new figure and axes will be created.
+        labels (list[str], optional):
+            Labels for each timeline, used for grouping/legend purposes when
+            multiple timelines are provided.
+            If None, defaults to "Timeline 1", "Timeline 2", etc.
+
+
+    Returns:
+    tuple:
+        A tuple containing the matplotlib figure, axes, and the
+        feature assignment counts dictionary.
+    """
+
+    if isinstance(timeline, Timeline):
+        timeline = [timeline]  # Convert to list for uniform processing
+
+    if labels is None:
+        labels = [f"Timeline {i + 1}" for i in range(len(timeline))]
+
+    all_feature_assignment_counts = {}
+    for tl, label in zip(timeline, labels, strict=True):
+        feature_assignment_counts = get_feature_distribution_data(
+            tl,
+            feature_property,
+            bins,
+            skip_first_frame,
+        )
+        all_feature_assignment_counts[label] = feature_assignment_counts
+
+    # Define colours
+    cols_idxs = [1, 2, 3, 4]
+    cols = [DEFAULT_COLOURS[i] for i in cols_idxs]
+    categories_and_cols = {
+        "persisting": "white",
+        "growing": cols[0],
+        "new": adjust_lightness(cols[0], 1.5),
+        "accreting": cols[3],
+        "shrinking": cols[2],
+        "dissipating": adjust_lightness(cols[2], 1.5),
+        "splitting_from": cols[1],
+        "fragmenting": adjust_lightness(cols[1], 1.5),
+    }
+
+    categories = list(categories_and_cols.keys())
+
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(12, 6))
+
+    # Set bar width properties
+    n_groups = len(all_feature_assignment_counts)
+    bar_width = 0.8 / n_groups
+
+    # Set bin labels
+    if n_groups == 1:
+        bin_labels = [
+            f"{b[0]}–{b[1]}\n(n={sum(counts.values())})"
+            for b, counts in feature_assignment_counts.items()
+        ]
+    else:
+        bin_labels = [f"{b[0]}–{b[1]}" for b in feature_assignment_counts]
+
+    # Loop over each timeline and plot the bars for each category
+    for tl_idx, (label, feature_assignment_counts) in enumerate(
+        all_feature_assignment_counts.items()
+    ):
+        # Extract data matrix (bins x categories)
+        data = np.array(
+            [
+                [counts[cat] for cat in categories]
+                for counts in feature_assignment_counts.values()
+            ],
+            dtype=float,
+        )
+
+        if normalize:
+            totals = data.sum(axis=1, keepdims=True)
+            totals[totals == 0] = 1  # Avoid division by zero
+            data = data / totals
+        else:
+            ax.semilogy()  # Set y-axis to logarithmic scale if not normalizing
+
+        # Keep track of the bottom of the bars for stacking
+        bottom = np.zeros(len(bin_labels))
+        # Calulate width offset
+        offset = (tl_idx - (n_groups - 1) / 2) * bar_width
+
+        for i, cat in enumerate(categories):
+            values = data[:, i]
+            edgecolor = "black" if cat == "persisting" else None
+            x = np.arange(len(bin_labels))
+
+            ax.bar(
+                x + offset,
+                values,
+                bar_width,
+                bottom=bottom,
+                label=cat.capitalize().replace("_", " ") if tl_idx == 0 else None,
+                color=categories_and_cols[cat],
+                edgecolor=edgecolor,
+            )
+            bottom += values
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(bin_labels)
+    ax.set_xlabel(f"{feature_property} Bin")
+    ax.set_ylabel("Proportion" if normalize else "Count")
+    ax.set_title(
+        f"Feature Distribution by {feature_property}"
+        + (" (Normalised)" if normalize else "")
+    )
+    ax.tick_params(axis="x", rotation=45)
+
+    timeline_text = "Input Timelines:\n" + "\n".join(f"• {label}" for label in labels)
+    timeline_text += "\n\nCategories:"
+    ax.legend(
+        title=timeline_text,
+        bbox_to_anchor=(1.02, 0.5),
+        loc="center left",
+    )
+    plt.show()
+    plt.tight_layout()
+
+    return fig, ax, all_feature_assignment_counts
 
 
 def _get_feature_aggregate_lifetime_phase_space_data(
@@ -368,3 +523,283 @@ def _get_single_feature_lifetime_phase_space_data(
             feature_data["y"].append(y_value)
 
     return feature_data
+
+
+def _assign_features_to_bins(
+    timeline: Timeline,
+    feature_property: str,
+    bins: np.ndarray,
+    skip_first_frame: bool = True,
+) -> dict:
+    """
+    Looks through every feature in the timeline, assigns it to a bin
+    based on the specified property.
+
+    Also, find the same feature in the previous timestep (if it exists) and
+    add it to the same tuple as the current feature. This allows for a much easier
+    comparison between features to account for differences.
+
+    Returns a dictionary with key being the bin range and value being the list
+    of features that fall into that bin.
+
+    Parameters:
+        timeline (Timeline):
+            The timeline containing the features.
+        feature_property (str):
+            The property of the features to be binned.
+        bins (np.ndarray):
+            The bin edges for the histogram.
+        skip_first_frame (bool):
+            Whether to skip the first frame in the timeline.
+            Defaults to True.
+
+    Returns:
+    dict: A dictionary with bin ranges as keys and lists of features as values.
+    """
+    # First, set up the dictionary
+    keys = [(bins[i], bins[i + 1]) for i in range(len(bins) - 1)]
+    binned_features = {key: [] for key in keys}
+
+    # Extract the specified property from each feature in the timeline
+    frame_times = sorted(timeline.timeline.keys())
+    first_frame_time = min(frame_times)
+
+    for frame in timeline.timeline.values():
+        if skip_first_frame and frame.time == first_frame_time:
+            continue  # Skip the first frame if specified
+
+        if not isinstance(frame, Frame):
+            raise ValueError(f"Expected Frame instance, got {type(frame)}")
+
+        # Get the previous frame to find features in
+        prev_frame = timeline.get_previous_frame(frame.time)
+
+        for feature in frame.features.values():
+            # Get the bin-relevant property of the feature
+            if callable(getattr(feature, feature_property, None)):
+                feature_value = getattr(feature, feature_property)()
+            else:
+                feature_value = getattr(feature, feature_property, None)
+
+            # Find the same feature in the previous frame (if it exists)
+            prev_feature = prev_frame.features.get(feature.id)
+
+            if feature_value is not None:
+                # Find the appropriate bin for this feature value
+                for i in range(len(bins) - 1):
+                    if bins[i] <= feature_value < bins[i + 1]:
+                        binned_features[(bins[i], bins[i + 1])].append(
+                            (feature, prev_feature)
+                        )
+                        break
+
+    return binned_features
+
+
+def get_feature_distribution_data(
+    timeline: Timeline,
+    feature_property: str,
+    bins: np.ndarray,
+    skip_first_frame: bool = True,
+) -> dict:
+    """
+    Combines the assign_features_to_bins and populate_feature_assignment_counts
+    functions to return a dictionary with bin ranges as keys and counts of
+    feature assignments as values.
+
+    Parameters:
+    timeline (Timeline):
+        The timeline containing the features.
+    feature_property (str):
+        The property of the features to be binned.
+    bins (np.ndarray):
+        The bin edges for the histogram.
+    skip_first_frame (bool):
+        Whether to skip the first frame in the timeline. Defaults to True.
+
+    Returns:
+    dict:
+        A dictionary with bin ranges as keys and counts of feature assignments
+        as values.
+    """
+    binned_features = _assign_features_to_bins(
+        timeline,
+        feature_property=feature_property,
+        bins=bins,
+        skip_first_frame=skip_first_frame,
+    )
+    feature_assignment_counts = _populate_feature_assignment_counts(
+        binned_features, feature_property=feature_property
+    )
+    return feature_assignment_counts
+
+
+def _populate_feature_assignment_counts(
+    binned_features: dict,
+    feature_property: str,
+) -> dict:
+    """
+    Populates the feature_assignment_counts dictionary based on the binned features.
+    The possible categories of feature assignment are:]
+
+    "persisting":
+        Compared to the same feature in the previous frame, the current feature did not
+        change size
+
+    "growing":
+        Compared to the same feature in the previous frame, the current grew larger
+        without any other interaction
+
+    "new":
+        The feature is new in this frame and did not exist in the previous frame.
+        It also did not split from a parent feature in the previous frame.
+
+    "shrinking":
+        Compared to the same feature in the previous frame, the current feature became
+        smaller without any other interaction
+
+    "dissipating":
+        The feature existed in the previous frame but does not exist in the current
+        frame. It also did not merge with another feature.
+
+    "accreting":
+        The feature in the current frame moved to a larger bin compared to the same
+        feature in the previous frame. This feature also merged with another feature
+        in the previous frame which contributed to the growth of the feature.
+
+    "splitting_from":
+        The feature in the current frame did not exist in the previous frame, but it
+        did split from a parent feature in the previous frame.
+
+    "fragmenting":
+        The feature in the current frame existed in the previous frame, but it
+        fragmented into multiple features in the current frame. The current feature
+        is one of the fragments.
+
+
+    Parameters:
+        binned_features (dict):
+            A dictionary with bin ranges as keys and lists of
+            features as values.
+        feature_property (str):
+            The property of the features to be used for comparison.
+
+    Returns:
+    dict:
+        A dictionary with bin ranges as keys and counts of feature
+        assignments as values.
+    """
+    categories = [
+        "persisting",
+        "growing",
+        "new",
+        "accreting",
+        "shrinking",
+        "dissipating",
+        "splitting_from",
+        "fragmenting",
+    ]
+
+    feature_assignment_counts = {
+        key: {cat: 0 for cat in categories} for key in binned_features
+    }
+
+    # Now, loop through all binned features and determine the
+    # category of assignment for each feature
+    for bin_range, features in binned_features.items():
+        for feature, prev_feature in features:
+            # Check if the current feature is dissipating
+            # NOTE: this is not supported in older ST outputs.
+            # See issues on GitHub for more details
+            if feature.is_dissipating():
+                feature_assignment_counts[bin_range]["dissipating"] += 1
+                continue
+
+            # Check if there is no previous feature to compare with
+            if prev_feature is None:
+                # Check if the current feature has a parent
+                if feature.parent is not None:
+                    feature_assignment_counts[bin_range]["splitting_from"] += 1
+                elif feature.is_new():
+                    # The feature is new in this frame
+                    feature_assignment_counts[bin_range]["new"] += 1
+                else:
+                    print(
+                        "False negative: Feature does not exist in previous frame, "
+                        "but is not new and has no parent. This should not happen."
+                    )
+                    print(f"Feature ID: {feature.id}, Time: {feature.time}")
+                    print(feature.summarise())
+                continue
+
+            # If there is a previous feature, compare the current feature with the
+            # previous feature get the bin of the previous bin range
+            if callable(getattr(prev_feature, feature_property, None)):
+                prev_feature_value = getattr(prev_feature, feature_property)()
+            else:
+                prev_feature_value = getattr(prev_feature, feature_property, None)
+
+            # Also get the current feature value
+            if callable(getattr(feature, feature_property, None)):
+                feature_value = getattr(feature, feature_property)()
+            else:
+                feature_value = getattr(feature, feature_property, None)
+
+            # At this stage, we know the feature has changed bins
+            # Check if it has grown/shrunk, or merged/fragmented
+            if feature.accreted is not None:
+                # The feature has accreted from another feature
+                feature_assignment_counts[bin_range]["accreting"] += 1
+                continue
+
+            if feature.children is not None:
+                # The feature has fragmented into multiple features
+                feature_assignment_counts[bin_range]["fragmenting"] += 1
+                continue
+
+            # If the feature has not accreted or fragmented, then it has either
+            # grown or shrunk
+            # Or, we have run out of options and it should be assigned to persistence
+            if feature_value > prev_feature_value:
+                # The feature has grown into a larger bin
+                feature_assignment_counts[bin_range]["growing"] += 1
+                continue
+            elif feature_value < prev_feature_value:
+                # The feature has shrunk into a smaller bin
+                feature_assignment_counts[bin_range]["shrinking"] += 1
+                continue
+            elif np.isclose(feature_value, prev_feature_value):
+                # The feature is being assigned to persistence
+                feature_assignment_counts[bin_range]["persisting"] += 1
+                continue
+            else:
+                print(
+                    "False negative: Feature has changed bins but does "
+                    "not fit into any category."
+                )
+                print(f"Feature ID: {feature.id}, Time: {feature.time}")
+                print(feature.summarise())
+                print(
+                    f"Previous Feature ID: {prev_feature.id}, Time: {prev_feature.time}"
+                )
+                print(prev_feature.summarise())
+
+    return feature_assignment_counts
+
+
+# Source - https://stackoverflow.com/a/49601444
+# Posted by Ian Hincks, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-09-14, License - CC BY-SA 4.0
+
+
+def adjust_lightness(color, amount=0.5):
+    import colorsys
+
+    import matplotlib.colors as mc
+
+    try:
+        c = mc.cnames[color]
+    except:
+        c = color
+    c = colorsys.rgb_to_hls(*mc.to_rgb(c))
+    return colorsys.hls_to_rgb(c[0], max(0, min(1, amount * c[1])), c[2])
