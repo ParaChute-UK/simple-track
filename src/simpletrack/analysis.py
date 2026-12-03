@@ -121,7 +121,7 @@ def plot_feature_distributions(
     timeline: list[Timeline],
     feature_property: str,
     bins: np.ndarray,
-    normalize: bool = True,
+    normalise: bool = True,
     skip_first_frame: bool = True,
     ax: plt.Axes = None,
     labels: list[str] = None,
@@ -137,8 +137,8 @@ def plot_feature_distributions(
             The property of the features to be binned.
         bins (np.ndarray):
             The bin edges for the histogram.
-        normalize (bool):
-            Whether to normalize the counts by total counts per bin.
+        normalise (bool):
+            Whether to normalise the counts by total counts per bin.
             Defaults to True.
         skip_first_frame (bool):
             Whether to skip the first frame in the timeline.
@@ -219,7 +219,7 @@ def plot_feature_distributions(
             dtype=float,
         )
 
-        if normalize:
+        if normalise:
             totals = data.sum(axis=1, keepdims=True)
             totals[totals == 0] = 1  # Avoid division by zero
             data = data / totals
@@ -250,10 +250,10 @@ def plot_feature_distributions(
     ax.set_xticks(x)
     ax.set_xticklabels(bin_labels)
     ax.set_xlabel(f"{feature_property} Bin")
-    ax.set_ylabel("Proportion" if normalize else "Count")
+    ax.set_ylabel("Proportion" if normalise else "Count")
     ax.set_title(
         f"Feature Distribution by {feature_property}"
-        + (" (Normalised)" if normalize else "")
+        + (" (Normalised)" if normalise else "")
     )
     ax.tick_params(axis="x", rotation=45)
 
