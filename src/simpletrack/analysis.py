@@ -22,7 +22,7 @@ def plot_lifetime_phase_space(
     lifetime_window: int = None,
     x_property: str = "get_size",
     y_property: str = "max",
-    colors: list[str] = None,
+    colours: list[str] = None,
     axis: plt.Axes | None = None,
 ) -> list[plt.Figure, plt.Axes]:
     """
@@ -90,12 +90,15 @@ def plot_lifetime_phase_space(
         )
         lifetime_phase_space_data.update(aggregate_data)
 
-    if colors is None:
-        colors = DEFAULT_COLOURS
+    # Define colours
+    if colours is None:
+        colours = DEFAULT_COLOURS
+    if colours is not None and len(colours) < len(lifetime_phase_space_data):
+        colours = colours * (len(lifetime_phase_space_data) // len(colours) + 1)
 
     # Plot the lifetime phase space data
     for (label, data), color in zip(
-        lifetime_phase_space_data.items(), colors, strict=False
+        lifetime_phase_space_data.items(), colours, strict=False
     ):
         _make_phase_space_plot(
             data,
