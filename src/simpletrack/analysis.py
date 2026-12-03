@@ -95,6 +95,8 @@ def plot_lifetime_phase_space(
         colours = DEFAULT_COLOURS
     if colours is not None and len(colours) < len(lifetime_phase_space_data):
         colours = colours * (len(lifetime_phase_space_data) // len(colours) + 1)
+    if isinstance(colours, str):
+        colours = [colours] * len(lifetime_phase_space_data)
 
     # Plot the lifetime phase space data
     for (label, data), color in zip(
