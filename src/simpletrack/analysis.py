@@ -123,7 +123,7 @@ def plot_feature_distributions(
     bins: np.ndarray,
     normalise: bool = True,
     skip_first_frame: bool = True,
-    ax: plt.Axes = None,
+    axis: plt.Axes = None,
     labels: list[str] = None,
 ) -> tuple:
     """
@@ -143,7 +143,7 @@ def plot_feature_distributions(
         skip_first_frame (bool):
             Whether to skip the first frame in the timeline.
             Defaults to True.
-        ax (matplotlib.axes.Axes):
+        axis (matplotlib.axes.Axes):
             An optional matplotlib Axes object to plot on.
             If None, a new figure and axes will be created.
         labels (list[str], optional):
@@ -190,8 +190,10 @@ def plot_feature_distributions(
 
     categories = list(categories_and_cols.keys())
 
-    if ax is None:
-        fig, ax = plt.subplots(figsize=(12, 6))
+    if axis is None:
+        fig, axis = plt.subplots(figsize=(12, 6))
+    else:
+        fig = plt.gcf()
 
     # Set bar width properties
     n_groups = len(all_feature_assignment_counts)
@@ -224,7 +226,7 @@ def plot_feature_distributions(
             totals[totals == 0] = 1  # Avoid division by zero
             data = data / totals
         else:
-            ax.semilogy()  # Set y-axis to logarithmic scale if not normalizing
+            axis.semilogy()  # Set y-axis to logarithmic scale if not normalizing
 
         # Keep track of the bottom of the bars for stacking
         bottom = np.zeros(len(bin_labels))
@@ -236,7 +238,7 @@ def plot_feature_distributions(
             edgecolor = "black" if cat == "persisting" else None
             x = np.arange(len(bin_labels))
 
-            ax.bar(
+            axis.bar(
                 x + offset,
                 values,
                 bar_width,
@@ -247,19 +249,19 @@ def plot_feature_distributions(
             )
             bottom += values
 
-    ax.set_xticks(x)
-    ax.set_xticklabels(bin_labels)
-    ax.set_xlabel(f"{feature_property} Bin")
-    ax.set_ylabel("Proportion" if normalise else "Count")
-    ax.set_title(
+    axis.set_xticks(x)
+    axis.set_xticklabels(bin_labels)
+    axis.set_xlabel(f"{feature_property} Bin")
+    axis.set_ylabel("Proportion" if normalise else "Count")
+    axis.set_title(
         f"Feature Distribution by {feature_property}"
         + (" (Normalised)" if normalise else "")
     )
-    ax.tick_params(axis="x", rotation=45)
+    axis.tick_params(axis="x", rotation=45)
 
     timeline_text = "Input Timelines:\n" + "\n".join(f"• {label}" for label in labels)
     timeline_text += "\n\nCategories:"
-    ax.legend(
+    axis.legend(
         title=timeline_text,
         bbox_to_anchor=(1.02, 0.5),
         loc="center left",
@@ -267,7 +269,7 @@ def plot_feature_distributions(
     plt.show()
     plt.tight_layout()
 
-    return fig, ax, all_feature_assignment_counts
+    return fig, axis, all_feature_assignment_counts
 
 
 def _make_phase_space_plot(
